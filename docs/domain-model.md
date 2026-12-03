@@ -2,17 +2,18 @@
 
 ## 1. Objetivo e escopo
 
-O CNT Gestor é um sistema para controle administrativo de estoque, movimentações, dispensações e acompanhamento das necessidades de pacientes que utilizam canetas aplicadoras reutilizáveis de insulina.
+O CNT Gestor tem como objetivo auxiliar no controle administrativo de canetas aplicadoras reutilizáveis de insulina, abrangendo o acompanhamento dos pacientes, o registro de tratamentos, a gestão de estoque, as dispensações e o histórico de ocorrências.
 
 O sistema contempla:
 
 - Cadastro e acompanhamento de pacientes.
 - Cadastro de tipos de insulina e modelos de caneta.
 - Associação entre modelos de caneta e tipos de insulina compatíveis.
+- Controle da situação dos tipos de insulina e modelos de caneta.
 - Histórico de tratamentos.
 - Controle de estoque por lote.
-- Registro de entradas, saídas e ajustes de estoque.
-- Registro de dispensações realizadas pela UBS e por instituições externas.
+- Registro de entradas, saídas, segregações, liberações e ajustes de estoque.
+- Registro de dispensações realizadas pela instituição responsável pelo estoque e por instituições externas.
 - Controle da quantidade de canetas utilizáveis em posse dos pacientes.
 - Registro de ocorrências que tornam quantidades não utilizáveis.
 - Controle do prazo administrativo para substituição.
@@ -21,22 +22,15 @@ O sistema contempla:
 
 O controle abrange exclusivamente as canetas aplicadoras reutilizáveis. Não fazem parte do escopo o estoque de insulinas, refis, agulhas ou outros materiais.
 
-As canetas serão controladas por quantidade, sem identificação individual das unidades físicas.
-
-### 1.1. Escopo da primeira versão
-
-A primeira versão será utilizada por uma única UBS, que terá seu estoque local controlado pelo sistema.
-
-Instituições externas poderão ser cadastradas para identificar origens de fornecimento ou destinos de saídas. Entretanto:
-
-- Não haverá integração entre estoques de diferentes UBS.
-- Uma saída destinada a outra instituição não gerará automaticamente uma entrada nessa instituição.
-- Dispensações externas diretamente ao paciente serão registradas no histórico dele, sem movimentar o estoque local.
-- O sistema não terá, nesta primeira versão, controle operacional independente de estoque de outras unidades.
+As canetas serão controladas por quantidade e lote, sem identificação individual das unidades físicas.
 
 ## 2. Tipos de insulina e modelos de caneta
 
 O sistema deverá permitir o cadastro de novos tipos de insulina e modelos de caneta, sem depender exclusivamente dos modelos inicialmente utilizados.
+
+Os tipos de insulina e os modelos de caneta serão cadastros independentes. Um tipo poderá estar associado a um ou mais modelos, e um modelo poderá ser compatível com um ou mais tipos.
+
+Um tipo de insulina poderá ser cadastrado mesmo que ainda não exista modelo de caneta compatível. Entretanto, o sistema deverá impedir sua inclusão em um novo tratamento enquanto não houver modelo compatível ativo, alertando o operador.
 
 ### 2.1. Modelos iniciais
 
@@ -66,6 +60,19 @@ A necessidade atual deverá ser comparada com a quantidade de canetas utilizáve
 A quantidade a dispensar será calculada pelo sistema. O operador não deverá definir livremente a necessidade do paciente.
 
 O estoque disponível limita a quantidade que pode ser efetivamente entregue. Quando insuficiente, o sistema deverá permitir atendimento parcial e manter a quantidade restante como pendência.
+
+### 2.3. Situação dos tipos de insulina e modelos de caneta
+
+Os tipos de insulina e modelos de caneta possuirão situação cadastral ativa ou inativa.
+
+- Cadastros ativos poderão ser utilizados nas operações permitidas pelo sistema.
+- Cadastros inativos permanecerão disponíveis para consulta e preservação do histórico, mas não poderão ser utilizados em novas operações.
+- A inativação não excluirá o cadastro nem seus relacionamentos históricos.
+- A reativação restabelecerá a possibilidade de utilização do cadastro, sem modificar registros anteriores.
+
+A situação de um tipo de insulina e a situação de um modelo de caneta serão independentes. A reativação de um não implicará a reativação automática do outro.
+
+A alteração de situação deverá registrar o operador responsável, a data e hora, a situação anterior, a nova situação e uma justificativa.
 
 ## 3. Conceitos do domínio
 
@@ -119,6 +126,8 @@ Representa um tipo de insulina utilizado nos tratamentos registrados.
 
 Os tipos serão cadastráveis e independentes dos modelos de caneta.
 
+Cada tipo possuirá situação ativa ou inativa. Tipos inativos permanecerão disponíveis para consulta nos tratamentos e registros históricos, mas não poderão ser utilizados em novos tratamentos ou associações operacionais.
+
 ### 3.4. Modelo de caneta
 
 Representa um modelo físico de caneta reutilizável.
@@ -126,6 +135,12 @@ Representa um modelo físico de caneta reutilizável.
 O cadastro deverá contemplar identificação, marca, situação e associação com os tipos de insulina compatíveis.
 
 A associação entre modelos e insulinas será utilizada no cálculo automático da necessidade.
+
+Modelos inativos permanecerão disponíveis para consulta e preservação do histórico, mas não poderão ser utilizados em novas operações, incluindo novos lotes, recebimentos, dispensações e movimentações de estoque.
+
+A desativação não excluirá o modelo, suas associações, lotes ou movimentações anteriores. Eventual saldo existente permanecerá registrado, mas indisponível para novas operações enquanto o modelo estiver inativo.
+
+A reativação permitirá que o modelo volte a ser utilizado, respeitando as demais regras do sistema.
 
 ### 3.5. Tratamento
 
@@ -151,13 +166,17 @@ Os tratamentos anteriores deverão permanecer disponíveis para consulta.
 
 O sistema registra informações administrativas da prescrição, mas não prescreve nem avalia a adequação clínica do tratamento.
 
+Novos tratamentos deverão utilizar tipos de insulina ativos e que possuam ao menos um modelo de caneta compatível ativo. Tipos inativos poderão permanecer nos registros de tratamentos anteriores.
+
 ### 3.6. Lote
 
 Representa um lote de fabricação de determinado modelo de caneta.
 
-Quando conhecido, deverá possuir código de identificação, modelo de caneta e validade do fabricante. A data de fabricação poderá ser registrada quando disponível.
+O lote deverá possuir código de identificação e modelo de caneta. A data de fabricação será obrigatória para lotes recebidos no estoque local. Para registros externos ou históricos, poderá permanecer desconhecida.
 
-Um mesmo lote poderá ser recebido em diferentes entregas.
+A validade do fabricante deverá ser registrada quando disponível.
+
+Um mesmo lote poderá ser recebido em diferentes entregas. Cada recebimento constituirá uma movimentação independente, preservando sua data e quantidade.
 
 A validade do fabricante é independente do prazo administrativo de três anos aplicado à posse do paciente.
 
@@ -165,7 +184,13 @@ A validade do fabricante é independente do prazo administrativo de três anos a
 
 O estoque local será controlado por modelo de caneta e lote.
 
-Toda entrada, saída ou ajuste deverá gerar uma movimentação com:
+O controle deverá distinguir:
+
+- **Saldo disponível:** unidades que podem ser utilizadas em novas dispensações.
+- **Saldo segregado:** unidades fisicamente mantidas sob controle, mas bloqueadas para dispensação enquanto aguardam avaliação ou destinação.
+- **Saídas efetivas:** unidades que deixaram o estoque local por devolução, transferência, perda ou outro motivo registrado.
+
+Toda movimentação deverá conter:
 
 - Tipo de operação.
 - Lote.
@@ -174,19 +199,54 @@ Toda entrada, saída ou ajuste deverá gerar uma movimentação com:
 - Data e hora do registro.
 - Operador responsável.
 - Origem ou destino, quando aplicável.
-- Justificativa, quando necessária.
+- Motivo e justificativa, quando necessários.
 
 As entradas poderão representar recebimentos de fornecedores, CAF, Estado ou outras instituições.
 
-As saídas poderão representar dispensações a pacientes ou fornecimentos destinados a outras instituições.
+As saídas poderão representar:
 
-Os ajustes poderão representar perdas, avarias, divergências de inventário ou correções.
+- Dispensações a pacientes.
+- Devoluções a fornecedores ou instituições de origem.
+- Transferências destinadas a outras instituições.
+- Perdas.
+- Retiradas por defeito, quebra ou dano.
+- Outras situações justificadas.
 
-Ajustes exigem justificativa e operador responsável. Não há exigência de aprovação por um segundo operador.
+Os ajustes poderão representar divergências de inventário ou correções de saldo. Ajustes exigem justificativa e operador responsável. Não há exigência de aprovação por um segundo operador.
+
+A quantidade disponível deverá refletir as movimentações registradas. Não será permitido concluir uma operação que resulte em saldo negativo.
 
 Correções não deverão apagar ou sobrescrever silenciosamente movimentações anteriores.
 
-A quantidade disponível deverá refletir as movimentações registradas. Não será permitido concluir uma operação que resulte em estoque negativo.
+#### 3.7.1. Segregação de unidades
+
+A segregação representa a retirada de unidades do saldo disponível sem que elas necessariamente tenham deixado fisicamente o estoque local.
+
+Poderá ocorrer, por exemplo, quando o responsável pela conferência identificar defeito de fabricação, avaria ou suspeita de não conformidade.
+
+As unidades segregadas:
+
+- Não poderão ser dispensadas.
+- Deverão permanecer vinculadas ao modelo e lote de origem.
+- Deverão ter quantidade, motivo, operador e data registrados.
+- Permanecerão separadas do saldo disponível.
+- Poderão posteriormente ser liberadas, devolvidas ou receber outra destinação registrada.
+
+A liberação de unidades segregadas deverá ser registrada como movimentação própria, identificando o operador, a data e a justificativa. Após a liberação, as unidades retornarão ao saldo disponível.
+
+A segregação não será tratada como saída definitiva do estoque.
+
+#### 3.7.2. Saídas definitivas
+
+A saída definitiva representa a retirada efetiva de unidades do estoque local.
+
+Deverá possuir motivo identificado, como devolução, transferência, perda, defeito, quebra, dano ou outro motivo justificado.
+
+Toda devolução deverá identificar obrigatoriamente o destinatário, que deverá ser uma instituição ou fornecedor previamente identificado no registro da operação.
+
+Quando uma unidade segregada receber destinação definitiva, a saída deverá ser registrada a partir do saldo segregado, preservando a relação com a segregação de origem.
+
+A saída definitiva reduzirá o saldo físico correspondente. Não deverá ser confundida com uma simples segregação.
 
 ### 3.8. Dispensação
 
@@ -203,10 +263,11 @@ O registro deverá identificar:
 - Data e hora do lançamento.
 - Itens, modelos, lotes quando conhecidos e quantidades.
 
-As dispensações realizadas pela UBS:
+As dispensações realizadas pela instituição responsável pelo estoque local:
 
 - Deverão identificar o lote.
 - Deverão movimentar o estoque local.
+- Deverão utilizar somente unidades disponíveis.
 - Deverão registrar apenas as quantidades efetivamente entregues.
 
 As dispensações realizadas por instituições externas:
@@ -215,9 +276,9 @@ As dispensações realizadas por instituições externas:
 - Deverão identificar a instituição fornecedora quando conhecida.
 - Poderão registrar lote quando conhecido.
 - Deverão permitir informar a data de recebimento.
-- Não movimentarão o estoque local da UBS.
+- Não movimentarão o estoque local.
 
-As origens poderão incluir a própria UBS, outras UBS, CAF, Estado, outro município ou outras instituições.
+As origens poderão incluir a própria instituição responsável pelo estoque, outras UBS, CAF, Estado, outro município ou outras instituições.
 
 O sistema deverá permitir registros retroativos, preservando a diferença entre a data efetiva e a data do lançamento.
 
@@ -282,7 +343,7 @@ O operador deverá selecionar a dispensação de origem e informar a quantidade 
 
 A quantidade afetada não poderá superar o saldo utilizável daquela origem.
 
-A ocorrência reduz a posse utilizável, mas não movimenta o estoque da UBS.
+A ocorrência reduz a posse utilizável, mas não movimenta o estoque da instituição responsável pelo estoque local.
 
 ### 3.12. Reposição
 
@@ -362,7 +423,7 @@ O prazo de três anos continuará associado à quantidade original e não será 
 
 Uma reposição efetivamente recebida será registrada como nova dispensação, com quantidade e referência temporal próprias.
 
-A reposição antecipada por perda ou dano será fornecida pelo Estado mediante a autorização exigida. Não deverá ser registrada como saída do estoque da UBS.
+A reposição antecipada por perda ou dano será fornecida pelo Estado mediante a autorização exigida. Não deverá ser registrada como saída do estoque local da UBS.
 
 ### 4.4. Dispensações parciais
 
@@ -378,19 +439,48 @@ O prazo administrativo começará somente para a quantidade efetivamente recebid
 
 ### 4.5. Controle de estoque
 
-O estoque será calculado a partir das movimentações registradas por modelo e lote.
+O estoque será calculado a partir das movimentações registradas por modelo e lote, distinguindo saldo disponível e saldo segregado.
 
 Uma movimentação deverá identificar operador responsável, data efetiva e data de registro.
 
 Ajustes exigem justificativa obrigatória e preservação do histórico.
 
-A saída destinada a outra instituição não gera automaticamente uma entrada em outro estoque.
+A devolução ou transferência destinada a outra instituição não gera automaticamente uma entrada em outro estoque.
 
-A primeira versão não terá integração entre unidades.
+Unidades segregadas não poderão ser dispensadas enquanto permanecerem nessa condição.
 
-A devolução de canetas por pacientes não será prevista como operação normal.
+A liberação de unidades segregadas e sua destinação definitiva deverão ser registradas separadamente.
 
-### 4.6. Classificação do atendimento
+Unidades defeituosas, danificadas ou sem condições de utilização não serão descartadas pela instituição responsável pelo estoque. Sua destinação deverá ser registrada por meio de devolução ou outro procedimento aplicável, com identificação obrigatória do destinatário quando houver devolução.
+
+### 4.6. Ativação, desativação e reativação de tipos e modelos
+
+A situação ativa ou inativa deverá ser respeitada em todas as operações.
+
+Para tipos de insulina:
+
+- Tipos ativos poderão ser utilizados em novos tratamentos e associações compatíveis.
+- Tipos inativos não poderão ser incluídos em novos tratamentos ou novas associações.
+- Registros históricos que utilizem tipos inativos permanecerão disponíveis para consulta.
+
+Para modelos de caneta:
+
+- Modelos ativos poderão ser utilizados em novas operações de estoque e dispensação.
+- Modelos inativos não poderão receber novos lotes, entradas, saídas, dispensações, segregações, liberações ou ajustes.
+- O saldo existente permanecerá registrado, mas indisponível para movimentações enquanto o modelo estiver inativo.
+- Registros históricos que utilizem modelos inativos permanecerão disponíveis para consulta.
+
+A desativação não realizará baixa automática de estoque nem excluirá lotes ou movimentações.
+
+A reativação restabelecerá a possibilidade de novas operações, sem alterar o histórico anterior.
+
+A reativação de um tipo não reativará automaticamente os modelos associados. Da mesma forma, a reativação de um modelo não reativará automaticamente os tipos associados.
+
+Toda alteração de situação deverá identificar o operador, a data e hora, a situação anterior, a nova situação e a justificativa.
+
+A decisão de desativar ou reativar um cadastro será administrativa e ficará a critério do operador autorizado. O sistema deverá garantir a consistência das operações, sem tentar avaliar a conveniência administrativa da decisão.
+
+### 4.7. Classificação do atendimento
 
 O sistema deverá permitir identificar, entre os pacientes acompanhados pela UBS:
 
@@ -405,7 +495,7 @@ Pacientes sem acompanhamento vigente não serão contabilizados como pendências
 
 Os indicadores deverão apresentar quantidades necessárias, dispensadas e pendentes por modelo.
 
-### 4.7. Inativação cadastral
+### 4.8. Inativação cadastral
 
 A inativação cadastral é independente do encerramento do acompanhamento territorial.
 
@@ -417,7 +507,7 @@ O paciente inativo não poderá receber novas dispensações nem realizar opera�
 
 A inativação não apagará histórico nem gerará devolução automática de canetas ao estoque.
 
-### 4.8. Falecimento
+### 4.9. Falecimento
 
 O falecimento deverá possuir procedimento próprio.
 
@@ -434,7 +524,7 @@ O falecimento não gera devolução automática de canetas ao estoque.
 
 Um registro equivocado de falecimento exigirá correção formal e rastreável. Não deverá ser tratado como reativação cadastral comum.
 
-### 4.9. Reativação cadastral
+### 4.10. Reativação cadastral
 
 Somente pacientes inativos poderão ser reativados pelo procedimento normal.
 
@@ -452,7 +542,7 @@ Cadastros incorporados por unificação não poderão ser reativados.
 
 Pacientes inativados por falecimento não poderão ser reativados pelo fluxo normal.
 
-### 4.10. Unificação de cadastros
+### 4.11. Unificação de cadastros
 
 A unificação será permitida somente entre cadastros ativos que tenham sido confirmados como pertencentes à mesma pessoa.
 
@@ -477,8 +567,10 @@ Toda movimentação de estoque deverá identificar o operador responsável.
 
 O sistema deverá permitir consultar:
 
-- Entradas, saídas e ajustes de estoque.
+- Entradas, saídas, segregações, liberações e ajustes de estoque.
+- Motivos das saídas e destinações registradas.
 - Origem ou destino das movimentações.
+- Saldos disponíveis e segregados por modelo e lote.
 - Dispensações por paciente, modelo, lote, instituição e período.
 - Dispensações externas e registros históricos.
 - Tratamentos e alterações.
@@ -487,11 +579,14 @@ O sistema deverá permitir consultar:
 - Ocorrências e autorizações de reposição.
 - Reposições efetivamente recebidas.
 - Acompanhamento territorial.
-- Alterações de situação cadastral.
+- Alterações de situação cadastral dos pacientes.
+- Alterações de situação dos tipos de insulina e modelos de caneta.
 - Unificações de cadastro.
 - Elegibilidade para nova dispensação.
 
 Correções deverão preservar o registro original e permitir identificar o que foi corrigido, por quem e quando.
+
+As alterações de situação dos cadastros deverão preservar o histórico de ativações, desativações e reativações, incluindo operador, data e hora, situação anterior, nova situação e justificativa.
 
 ## 6. Limites do sistema
 
@@ -504,7 +599,6 @@ Não fazem parte do escopo:
 - Prescrição ou decisão clínica sobre o tratamento.
 - Avaliação da adequação clínica dos tratamentos.
 - Substituição dos procedimentos e responsabilidades dos profissionais de saúde.
-- Integração de estoques de múltiplas UBS na primeira versão.
 
 ## 7. Pontos de implementação que exigem detalhamento técnico
 
@@ -515,7 +609,9 @@ Os seguintes pontos não reabrem decisões de negócio já tomadas. São detalhe
 3. **Classificação e indicadores:** transformar as categorias já definidas em consultas e critérios técnicos, sem alterar as regras de necessidade e posse.
 4. **Correções de operações:** detalhar os mecanismos de estorno ou retificação que preservem os registros originais.
 5. **Documentos:** avaliar armazenamento de referências ou arquivos de prescrições, Boletins de Ocorrência e autorizações estaduais.
-6. **Restrições do SQLite:** implementar e testar integridade referencial, unicidade, transações e índices parciais necessários.
+6. **Restrições do banco de dados:** implementar e testar integridade referencial, unicidade, transações e índices necessários.
+7. **Segregação e destinação:** definir os estados e as transições técnicas das unidades segregadas, garantindo que não sejam contabilizadas como disponíveis e que sua liberação ou saída definitiva seja rastreável.
+8. **Histórico de situação cadastral:** definir a estrutura técnica para registrar ativações, desativações e reativações de tipos de insulina e modelos de caneta.
 
 ---
 

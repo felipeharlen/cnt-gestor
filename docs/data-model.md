@@ -6,7 +6,7 @@ Este documento define o modelo de dados do CNT Gestor, descrevendo as entidades 
 
 O modelo deverá atender às regras descritas em `domain-model.md`.
 
-A primeira versão controlará o estoque de uma única UBS. Instituições externas poderão ser identificadas como origens de recebimentos, fornecedoras de dispensações externas ou destinos de saídas, mas não haverá sincronização de estoques entre unidades.
+As informações de necessidade e posse dos pacientes, assim como os saldos de estoque, serão calculadas a partir dos registros operacionais correspondentes, evitando a persistência redundante de valores derivados.
 
 ## 2. Convenções
 
@@ -67,13 +67,13 @@ Cadastros que deixarem de ser utilizados deverão ser inativados quando aplicáv
 
 Correções de operações deverão preservar a informação original e identificar a alteração realizada.
 
+A inativação de tipos de insulina e modelos de caneta não deverá excluir seus registros, relacionamentos, saldos ou movimentações históricas.
+
 ## 3. Entidades
 
 ### 3.1. `institutions`
 
-Representa a UBS responsável pelo estoque local e as instituições externas envolvidas em fornecimentos ou saídas.
-
-A primeira versão deverá identificar uma única instituição como responsável pelo estoque controlado.
+Representa a instituição responsável pelo estoque local e as instituições externas envolvidas em fornecimentos ou destinos de saídas.
 
 Atributos:
 
@@ -89,7 +89,7 @@ Restrições:
 
 - Deve existir no máximo uma instituição marcada como responsável pelo estoque local.
 - A instituição responsável pelo estoque não deverá ser confundida com a UBS de acompanhamento territorial do paciente.
-- Instituições externas poderão ser cadastradas sem que seus estoques sejam controlados.
+- Instituições externas poderão ser cadastradas para identificação de origens e destinos de operações.
 
 ### 3.2. `operators`
 
@@ -155,7 +155,7 @@ Nesse caso, `effective_date` representará a data do óbito, quando conhecida, e
 
 Restrições:
 
-- Toda alteração deverá preservar o status anterior e o novo status.
+- Toda alteração deverá preservar a situação anterior e a nova situação.
 - O operador responsável será obrigatório.
 - A alteração deverá ocorrer em transação.
 - A correção de um falecimento registrado equivocadamente deverá preservar o evento original e sua correção.
@@ -222,7 +222,30 @@ Atributos:
 
 Os tipos de insulina deverão ser cadastrados independentemente dos modelos de caneta.
 
-### 3.8. `pens`
+Um tipo inativo permanecerá disponível para consulta e histórico, mas não poderá ser utilizado em novos tratamentos ou associações de compatibilidade.
+
+### 3.8. `insulin_type_status_history`
+
+Registra alterações na situação dos tipos de insulina.
+
+Atributos:
+
+- `id`: chave primária.
+- `insulin_type_id`: tipo de insulina afetado.
+- `previous_status`: situação anterior (`active` ou `inactive`).
+- `new_status`: nova situação (`active` ou `inactive`).
+- `reason_description`: justificativa da alteração.
+- `operator_id`: operador responsável.
+- `changed_at`: data e hora da alteração.
+
+Regras:
+
+- Toda desativação ou reativação deverá gerar um registro.
+- O operador, o momento da alteração e a justificativa serão obrigatórios.
+- A reativação deverá preservar o histórico anterior.
+- A alteração da situação não deverá excluir ou modificar tratamentos e associações históricas.
+
+### 3.9. `pens`
 
 Representa os modelos de caneta reutilizável.
 
@@ -232,7 +255,7 @@ Atributos:
 - `name`: nome ou identificação do modelo.
 - `brand`: marca.
 - `description`: descrição, quando necessária.
-- `is_active`: indica se o modelo pode ser utilizado em novos registros.
+- `is_active`: indica se o modelo pode ser utilizado em novas operações.
 - `created_at`: data e hora do cadastro.
 - `updated_at`: data e hora da última atualização.
 
@@ -243,7 +266,31 @@ Modelos iniciais:
 
 O sistema deverá permitir o cadastro de novos modelos.
 
-### 3.9. `pen_insulin_types`
+Um modelo inativo permanecerá disponível para consulta e histórico. Seus saldos e movimentações serão preservados, mas não poderão ser utilizados em novas dispensações, entradas de lotes ou outras movimentações operacionais.
+
+### 3.10. `pen_status_history`
+
+Registra alterações na situação dos modelos de caneta.
+
+Atributos:
+
+- `id`: chave primária.
+- `pen_id`: modelo de caneta afetado.
+- `previous_status`: situação anterior (`active` ou `inactive`).
+- `new_status`: nova situação (`active` ou `inactive`).
+- `reason_description`: justificativa da alteração.
+- `operator_id`: operador responsável.
+- `changed_at`: data e hora da alteração.
+
+Regras:
+
+- Toda desativação ou reativação deverá gerar um registro.
+- O operador, o momento da alteração e a justificativa serão obrigatórios.
+- A reativação deverá preservar o histórico anterior.
+- A reativação de um modelo não deverá reativar automaticamente os tipos de insulina associados.
+- A alteração da situação não deverá excluir ou modificar lotes, saldos e movimentações anteriores.
+
+### 3.11. `pen_insulin_types`
 
 Relaciona modelos de caneta aos tipos de insulina compatíveis.
 
@@ -252,14 +299,19 @@ Atributos:
 - `id`: chave primária.
 - `pen_id`: modelo de caneta.
 - `insulin_type_id`: tipo de insulina.
+- `is_active`: indica se a associação está vigente.
+- `created_at`: data e hora do cadastro.
+- `ended_at`: data e hora do encerramento da associação, quando aplicável.
 
 Restrições:
 
-- A combinação `pen_id` e `insulin_type_id` deverá ser única.
+- A combinação entre `pen_id` e `insulin_type_id` deverá ser única.
 - A associação deverá ser utilizada no cálculo automático da necessidade de canetas.
-- Alterações futuras na compatibilidade não deverão modificar retroativamente os registros históricos de tratamento e dispensação.
+- Associações encerradas deverão permanecer registradas para preservar o histórico.
+- Novas associações somente poderão envolver tipos e modelos ativos.
+- Uma associação inativa não poderá ser utilizada para incluir novos tipos de insulina em tratamentos.
 
-### 3.10. `treatments`
+### 3.12. `treatments`
 
 Registra os períodos de tratamento prescritos para cada paciente.
 
@@ -283,8 +335,10 @@ Restrições:
 - A vigência deverá ser independente da data de registro.
 - O histórico deverá ser preservado.
 - A alteração deverá exigir prescrição, conforme a regra de domínio.
+- Novos tratamentos não poderão utilizar tipos de insulina inativos.
+- A inclusão de um tipo de insulina deverá ser impedida quando não existir modelo de caneta ativo e compatível.
 
-### 3.11. `treatment_insulin_types`
+### 3.13. `treatment_insulin_types`
 
 Relaciona os tratamentos aos tipos de insulina prescritos.
 
@@ -298,8 +352,10 @@ Restrições:
 
 - A combinação `treatment_id` e `insulin_type_id` deverá ser única.
 - A composição do tratamento deverá permanecer preservada historicamente.
+- A inclusão de uma associação deverá respeitar a situação ativa do tipo de insulina e a existência de modelo compatível ativo.
+- A desativação posterior de um tipo ou modelo não deverá apagar nem alterar tratamentos anteriores.
 
-### 3.12. `batches`
+### 3.14. `batches`
 
 Representa os lotes de fabricação das canetas.
 
@@ -307,8 +363,8 @@ Atributos:
 
 - `id`: chave primária.
 - `pen_id`: modelo de caneta.
-- `batch_code`: identificação do lote, quando conhecida.
-- `manufactured_date`: data de fabricação, quando disponível.
+- `batch_code`: identificação do lote.
+- `manufactured_date`: data de fabricação.
 - `manufacturer_expiry_date`: validade do fabricante, quando aplicável.
 - `created_at`: data e hora do cadastro.
 
@@ -316,10 +372,19 @@ Restrições:
 
 - Um lote deverá estar associado a um modelo de caneta.
 - A combinação entre modelo e código de lote deverá ser única quando o código estiver informado.
-- A ausência de lote em dispensações externas ou registros históricos será representada por `NULL`.
+- A data de fabricação será obrigatória para lotes que componham o estoque local.
+- Informações de lote ou fabricação desconhecidas em registros externos e históricos poderão permanecer nulas.
 - Lotes externos poderão ser cadastrados para preservar a identificação de origem, sem que isso implique entrada no estoque local.
+- Novos lotes somente poderão ser cadastrados para modelos ativos.
 
-### 3.13. `dispensations`
+Um mesmo lote poderá receber diferentes entradas. Cada recebimento deverá gerar uma movimentação independente em `stock_movements`, mantendo o histórico das quantidades e datas.
+
+A ordem de seleção automática dos lotes deverá considerar:
+
+1. Data de fabricação mais antiga.
+2. Em caso de empate, data e hora de cadastro mais antiga (`created_at`).
+
+### 3.15. `dispensations`
 
 Representa uma operação de recebimento de canetas por um paciente.
 
@@ -327,7 +392,7 @@ Atributos:
 
 - `id`: chave primária.
 - `patient_id`: paciente beneficiado.
-- `origin_type`: origem (`local_ubs`, `external`, `historical`).
+- `origin_type`: origem (`local_stock`, `external`, `historical`).
 - `institution_id`: instituição fornecedora, quando conhecida.
 - `dispensation_date`: data efetiva da dispensação ou recebimento, quando conhecida.
 - `replacement_authorization_id`: autorização estadual vinculada, quando aplicável.
@@ -338,17 +403,17 @@ Atributos:
 Regras:
 
 - Uma dispensação poderá conter vários itens.
-- `local_ubs` representa uma dispensação realizada pelo estoque local.
+- `local_stock` representa uma dispensação realizada pelo estoque local.
 - `external` representa fornecimento por outra instituição.
 - `historical` representa registro de recebimento anterior, inclusive quando a origem for desconhecida.
-- A data efetiva poderá ser nula somente quando desconhecida em um registro histórico.
-- A data de registro deverá ser obrigatória.
+- A data efetiva poderá ser nula quando desconhecida.
+- A data de registro deverá ser obrigatória e não substituirá a data efetiva no cálculo do prazo administrativo.
 - Dispensações locais deverão identificar a instituição responsável pelo estoque.
 - Dispensações externas não movimentarão o estoque local.
 - Uma dispensação estadual vinculada a reposição antecipada deverá referenciar a autorização correspondente.
 - O operador responsável pelo lançamento será obrigatório.
 
-### 3.14. `dispensation_items`
+### 3.16. `dispensation_items`
 
 Representa os itens de cada dispensação.
 
@@ -366,22 +431,24 @@ Restrições:
 - O lote poderá ser nulo quando desconhecido ou não disponível.
 - Em dispensações locais de estoque, o lote será obrigatório.
 - O modelo da caneta deverá corresponder ao lote informado.
-- A quantidade recebida deverá ser preservada e não poderá ser sobrescrita por ocorrências ou vencimentos.
+- A quantidade recebida deverá ser preservada e não poderá ser sobrescrita por ocorrências ou pelo cumprimento do prazo administrativo.
 
 A posse utilizável será calculada a partir dos itens de dispensação, das ocorrências vinculadas e do prazo administrativo.
 
 Não será criada uma tabela de posse duplicada.
 
-### 3.15. `stock_movements`
+### 3.17. `stock_movements`
 
-Registra todas as alterações no estoque local.
+Registra todas as alterações no estoque local, incluindo entradas, dispensações, segregações, liberações, saídas definitivas e ajustes.
 
 Atributos:
 
 - `id`: chave primária.
-- `movement_type`: tipo de movimentação.
+- `movement_type`: tipo da movimentação.
 - `batch_id`: lote movimentado.
 - `quantity`: quantidade movimentada.
+- `source_status`: situação de origem do saldo (`available`, `segregated`), quando aplicável.
+- `destination_status`: situação de destino do saldo (`available`, `segregated`), quando aplicável.
 - `related_institution_id`: instituição de origem ou destino, quando aplicável.
 - `dispensation_item_id`: item de dispensação relacionado, quando o movimento corresponder a uma dispensação.
 - `reason_code`: código do motivo, quando aplicável.
@@ -391,13 +458,25 @@ Atributos:
 - `recorded_at`: data e hora do registro.
 - `reverses_movement_id`: movimentação original, quando se tratar de estorno.
 
-Tipos iniciais de movimentação:
+Tipos de movimentação:
 
 - `inbound`: entrada no estoque local.
 - `dispensation`: saída por dispensação a paciente.
-- `outbound`: saída destinada a outra instituição.
+- `segregation`: transferência de unidades do saldo disponível para o saldo segregado.
+- `release`: retorno de unidades segregadas ao saldo disponível.
+- `outbound`: saída definitiva de unidades do estoque.
 - `adjustment_increase`: ajuste positivo.
 - `adjustment_decrease`: ajuste negativo.
+
+Os motivos de saída definitiva poderão incluir:
+
+- `return`: devolução.
+- `transfer`: transferência.
+- `loss`: perda.
+- `defect`: defeito.
+- `breakage`: quebra.
+- `damage`: dano.
+- `other`: outro motivo justificado.
 
 Regras:
 
@@ -405,15 +484,34 @@ Regras:
 - Toda movimentação deverá possuir operador responsável.
 - Toda movimentação deverá estar associada a um lote.
 - A movimentação de dispensação deverá estar vinculada ao item correspondente.
+- A movimentação de segregação deverá transferir quantidade do saldo `available` para `segregated`.
+- A movimentação de liberação deverá transferir quantidade do saldo `segregated` para `available`.
+- Uma liberação deverá possuir justificativa.
+- Uma segregação deverá registrar o motivo e a justificativa correspondente.
+- Uma saída definitiva deverá identificar o motivo.
+- Quando o motivo da saída for `return`, a instituição ou o fornecedor destinatário deverá ser obrigatoriamente identificado em `related_institution_id`.
 - Ajustes deverão possuir justificativa.
-- Saídas não poderão resultar em estoque negativo.
+- Saídas, segregações e liberações não poderão resultar em saldo negativo na situação de origem.
 - Correções deverão preservar a movimentação original.
-- Uma saída para outra instituição não criará automaticamente uma entrada nessa instituição.
+- Novas movimentações somente poderão ser realizadas para modelos de caneta ativos.
 - A tabela representa exclusivamente o estoque local controlado pelo sistema.
 
-O saldo de cada lote será calculado pela soma das entradas e ajustes positivos, subtraída das saídas, dispensações e ajustes negativos.
+As unidades segregadas permanecerão sob controle da instituição, mas não poderão ser utilizadas em dispensações enquanto estiverem nessa situação.
 
-### 3.16. `occurrences`
+A liberação de unidades segregadas deverá restabelecer o saldo disponível sem apagar o histórico da segregação anterior.
+
+Uma saída definitiva deverá reduzir o saldo da situação de origem correspondente. Quando a saída for uma devolução, o destinatário deverá estar identificado.
+
+O saldo de cada lote deverá ser calculado separadamente por situação:
+
+- **Disponível:** entradas e ajustes positivos destinados a `available`, somados às liberações, menos dispensações, segregações, saídas e ajustes negativos originados dessa situação.
+- **Segregado:** segregações e ajustes positivos destinados a `segregated`, menos liberações, saídas e ajustes negativos originados dessa situação.
+
+O saldo total sob controle da instituição corresponderá à soma dos saldos disponível e segregado.
+
+O saldo disponível de um modelo inativo continuará registrado, mas não poderá ser utilizado em novas dispensações enquanto o modelo permanecer inativo.
+
+### 3.18. `occurrences`
 
 Registra ocorrências que tornam quantidades de canetas não utilizáveis pelo paciente.
 
@@ -430,7 +528,7 @@ A ocorrência não movimenta o estoque local.
 
 A ocorrência não gera automaticamente uma reposição.
 
-### 3.17. `occurrence_items`
+### 3.19. `occurrence_items`
 
 Relaciona uma ocorrência às quantidades afetadas de dispensações anteriores.
 
@@ -452,7 +550,7 @@ Restrições:
 
 A validação do saldo deverá considerar ocorrências anteriores e o prazo administrativo, dentro de uma transação.
 
-### 3.18. `replacement_authorizations`
+### 3.20. `replacement_authorizations`
 
 Registra solicitações e autorizações estaduais para reposição antecipada.
 
@@ -487,6 +585,9 @@ Regras:
 - `patients` 1:N `patient_merges`, considerando os papéis de cadastro incorporado e principal.
 - `institutions` 1:N `patient_follow_ups`.
 - `institutions` 1:N `dispensations`, quando a origem for conhecida.
+- `institutions` 1:N `stock_movements`, quando houver origem ou destino identificado.
+- `insulin_types` 1:N `insulin_type_status_history`.
+- `pens` 1:N `pen_status_history`.
 - `insulin_types` N:N `pens`, por meio de `pen_insulin_types`.
 - `treatments` N:N `insulin_types`, por meio de `treatment_insulin_types`.
 - `pens` 1:N `batches`.
@@ -506,7 +607,11 @@ Regras:
 
 A necessidade não será armazenada como um valor fixo em `patients`.
 
-Será calculada a partir do tratamento vigente e das associações entre tipos de insulina e modelos de caneta.
+Será calculada a partir do tratamento vigente e das associações ativas entre tipos de insulina e modelos de caneta.
+
+O cálculo deverá considerar apenas tipos de insulina e modelos ativos e compatíveis.
+
+A inclusão de um tipo de insulina em um tratamento deverá ser impedida quando não houver modelo ativo compatível.
 
 ### 5.2. Posse utilizável
 
@@ -520,6 +625,8 @@ Uma quantidade com data de referência desconhecida não poderá ser considerada
 
 As quantidades históricas incompletas poderão compor a posse quando sua existência e condição utilizável forem conhecidas.
 
+A posse anterior deverá ser preservada mesmo quando houver alteração do tratamento.
+
 ### 5.3. Elegibilidade
 
 O prazo será calculado separadamente para cada item de dispensação, utilizando a data efetiva de recebimento.
@@ -528,21 +635,44 @@ Ao completar três anos, a quantidade remanescente daquele item deixará de comp
 
 A nova dispensação terá seu próprio ciclo.
 
+A data de registro (`recorded_at`) não poderá substituir uma data efetiva desconhecida.
+
 ### 5.4. Estoque local
 
-O saldo será derivado de `stock_movements`, agrupado por lote e modelo de caneta.
+O saldo será derivado de `stock_movements`, agrupado por lote, modelo de caneta e situação do saldo.
 
-A aplicação deverá validar a disponibilidade antes de confirmar saídas e dispensações.
+A aplicação deverá calcular separadamente as quantidades disponíveis e segregadas.
+
+A disponibilidade para dispensação deverá considerar:
+
+- Saldo disponível do lote.
+- Situação ativa do modelo de caneta.
+- Compatibilidade do modelo com o tratamento do paciente.
+
+Unidades segregadas não poderão ser utilizadas em dispensações.
+
+A aplicação deverá validar a disponibilidade antes de confirmar entradas, saídas, segregações, liberações e ajustes.
 
 As operações deverão ocorrer em transações para impedir saldos inconsistentes.
 
-### 5.5. Atendimento parcial
+### 5.5. Seleção de lotes
+
+Quando a aplicação realizar seleção automática de lotes para uma dispensação, deverá priorizar:
+
+1. Lote com data de fabricação mais antiga.
+2. Em caso de empate, lote cadastrado primeiro no sistema, conforme `created_at`.
+
+A seleção deverá considerar somente lotes com saldo disponível e modelo ativo.
+
+### 5.6. Atendimento parcial
 
 A quantidade necessária será calculada pelo sistema.
 
-A quantidade efetivamente dispensada deverá respeitar o estoque disponível.
+A quantidade efetivamente dispensada deverá respeitar o estoque disponível e as regras de compatibilidade.
 
 A diferença permanecerá como pendência de atendimento.
+
+Somente a quantidade efetivamente entregue será registrada como dispensada.
 
 ## 6. Índices e restrições recomendados
 
@@ -555,22 +685,28 @@ Além das chaves primárias e estrangeiras, deverão ser considerados:
 - Índice único para associações entre canetas e insulinas.
 - Índice único para associações entre tratamentos e insulinas.
 - Índice único para código de lote dentro de um modelo, quando informado.
-- Índices para consultas por paciente, data, modelo, lote e instituição.
+- Índices para consultas por paciente, data, modelo, lote, instituição e situação do estoque.
+- Índices para histórico de situação de tipos de insulina e modelos de caneta.
+- Índices para consulta de movimentações por lote, tipo, situação de origem e situação de destino.
 - Restrições `CHECK` para quantidades positivas e valores controlados de status e tipo de operação.
 - Restrições para impedir autorreferência em unificações e correções.
+- Validação obrigatória de destinatário nas movimentações de saída cujo motivo seja `return`.
+- Validação de que a situação de origem possui saldo suficiente antes de uma movimentação.
+- Validação de que novas operações utilizem tipos de insulina, modelos e associações ativos.
 
-As restrições que dependem de agregações, como impedir que ocorrências ultrapassem a quantidade ainda utilizável, deverão ser validadas pela aplicação dentro de transações.
+As restrições que dependem de agregações, como impedir que ocorrências ultrapassem a quantidade ainda utilizável ou que movimentações gerem saldo negativo, deverão ser validadas pela aplicação dentro de transações.
 
 ## 7. Pontos de implementação
 
 Os seguintes itens exigem detalhamento técnico durante a implementação, mas não impedem o início da construção do banco:
 
-1. Definir a regra determinística de alocação quando uma ocorrência não puder ser associada a uma dispensação específica informada pelo paciente.
-2. Definir os códigos controlados de motivos de inativação, reativação, ocorrência e ajuste.
-3. Definir o mecanismo de estorno e retificação das diferentes operações, preservando os registros originais.
+1. Definir os códigos controlados de motivos de inativação, reativação, ocorrência, segregação, liberação, saída e ajuste.
+2. Definir o mecanismo de estorno e retificação das diferentes operações, preservando os registros originais.
+3. Definir as validações transacionais para movimentações entre os saldos disponível e segregado.
 4. Definir a forma de armazenar ou referenciar prescrições, Boletins de Ocorrência e autorizações estaduais.
-5. Implementar e testar índices parciais e restrições específicas do SQLite.
-6. Implementar consultas ou visões para necessidade, posse utilizável, elegibilidade, estoque e classificação do atendimento.
+5. Implementar e testar índices parciais, restrições e validações específicas do SQLite.
+6. Implementar consultas ou visões para necessidade, posse utilizável, elegibilidade, estoque disponível, estoque segregado e classificação do atendimento.
+7. Definir como serão agrupadas movimentações originadas de uma mesma operação que envolva mais de um lote.
 
 Esses detalhes deverão ser resolvidos sem alterar as regras de domínio já estabelecidas.
 
