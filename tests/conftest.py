@@ -4,8 +4,8 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+import src.models
 from src.db.base import Base
-from src.models import institution # Registra os modelos em Base.metadata
 
 
 @pytest.fixture
