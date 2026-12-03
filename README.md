@@ -4,7 +4,7 @@ Sistema de gestão de estoque, movimentações e dispensação de canetas aplica
 
 ## Visão geral
 
-O CNT Gestor é um projeto full-stack voltado à organização e ao controle administrativo de canetas aplicadoras reutilizáveis de insulina.
+O CNT Gestor é um projeto voltado à organização e ao controle administrativo de canetas aplicadoras reutilizáveis de insulina.
 
 A aplicação busca integrar o gerenciamento de estoque à gestão das necessidades dos pacientes, permitindo acompanhar dispensações, quantidades de canetas em posse dos pacientes, tratamentos vigentes e ocorrências que afetem a disponibilidade desses dispositivos.
 
@@ -16,24 +16,37 @@ O sistema contempla:
 
 - Cadastro e acompanhamento de pacientes.
 - Registro de tratamentos e respectivos históricos.
+- Cadastro de tipos de insulina e modelos de caneta.
+- Associação entre modelos de caneta e tipos de insulina compatíveis.
+- Controle da situação dos cadastros de tipos de insulina e modelos de caneta.
 - Cadastro de instituições fornecedoras e responsáveis por dispensações.
 - Controle de estoque por modelo, lote e quantidade.
-- Registro de entradas, saídas e ajustes de estoque.
+- Registro de entradas, saídas, segregações, liberações e ajustes de estoque.
 - Histórico de dispensações, inclusive aquelas realizadas por instituições externas.
 - Controle das quantidades de canetas em posse dos pacientes.
-- Registro de ocorrências de perda e dano.
+- Registro de ocorrências que afetem a quantidade utilizável pelos pacientes.
 - Apuração das necessidades de canetas conforme o tratamento vigente.
 - Acompanhamento dos critérios administrativos para novas dispensações.
+- Histórico e rastreabilidade das operações.
 
-O escopo está restrito às canetas aplicadoras reutilizáveis. O controle de insulina, agulhas e outros insumos não faz parte dos objetivos do sistema.
+O escopo está restrito às canetas aplicadoras reutilizáveis. O controle de insulinas, refis, agulhas e outros insumos não faz parte dos objetivos do sistema.
 
-## Regras iniciais do domínio
+## Regras gerais do domínio
 
-A quantidade necessária de canetas é determinada pelos tipos de insulina utilizados no tratamento vigente e pelos respectivos modelos compatíveis.
+### Tipos de insulina e modelos de caneta
 
-Na configuração inicial, são consideradas as seguintes necessidades:
+Os tipos de insulina e os modelos de caneta são cadastros independentes, relacionados conforme a compatibilidade entre eles.
 
-| Insulinas utilizadas | NPH/Regular | Glargina/Lantus |
+Na configuração inicial, são considerados dois modelos:
+
+| Modelo de caneta | Insulinas compatíveis |
+|---|---|
+| NPH/Regular | NPH e Regular |
+| Glargina/Lantus | Glargina |
+
+A necessidade de canetas é calculada automaticamente conforme os tipos de insulina presentes no tratamento vigente.
+
+| Tratamento prescrito | NPH/Regular | Glargina/Lantus |
 |---|---:|---:|
 | NPH | 1 | 0 |
 | Regular | 1 | 0 |
@@ -41,13 +54,41 @@ Na configuração inicial, são consideradas as seguintes necessidades:
 | Glargina | 0 | 1 |
 | Glargina + Regular | 1 | 1 |
 
-O cálculo da necessidade atual não elimina o histórico de tratamentos ou as canetas anteriormente recebidas. A disponibilidade deve considerar as quantidades ainda utilizáveis em posse do paciente.
+A tabela representa a configuração inicial do sistema.
 
-O prazo administrativo de referência para nova dispensação é de três anos por ciclo de recebimento. A data da dispensação é utilizada como referência operacional quando a data do primeiro uso não está disponível.
+### Necessidade e posse do paciente
 
-Registros históricos sem data conhecida permanecem indeterminados, sem atribuição de datas presumidas.
+A necessidade atual é determinada pelo tratamento vigente. A posse considera as quantidades recebidas anteriormente que ainda sejam utilizáveis.
 
-As regras detalhadas do domínio estão documentadas em [Modelo de Domínio](docs/domain-model.md).
+A alteração do tratamento não elimina o histórico nem a posse anterior do paciente. A necessidade e a posse são comparadas separadamente por modelo de caneta.
+
+Quando o estoque disponível for insuficiente para atender integralmente uma necessidade, o sistema deverá permitir atendimento parcial e manter a quantidade restante como pendência.
+
+### Estoque e movimentações
+
+O estoque local é controlado por modelo e lote, distinguindo:
+
+- **Saldo disponível:** unidades que podem ser utilizadas em novas dispensações.
+- **Saldo segregado:** unidades mantidas sob controle, mas bloqueadas para dispensação enquanto aguardam avaliação ou destinação.
+- **Saídas efetivas:** unidades que deixaram o estoque local por devolução, transferência, perda ou outro motivo registrado.
+
+As movimentações contemplam entradas, dispensações, segregações, liberações, saídas definitivas e ajustes.
+
+A segregação não representa uma saída definitiva do estoque. As unidades segregadas poderão posteriormente ser liberadas ou receber outra destinação registrada.
+
+### Dispensações externas
+
+O histórico do paciente poderá conter dispensações realizadas pela instituição responsável pelo estoque local ou por instituições externas, como outras UBS, CAF, Estado e outros municípios.
+
+As dispensações externas são consideradas no controle da posse e da necessidade do paciente, mas não movimentam o estoque local.
+
+### Prazo administrativo
+
+O prazo administrativo de referência para substituição é de três anos por ciclo de dispensação.
+
+A data efetiva da dispensação ou do recebimento é utilizada como referência operacional. Quando a data histórica for desconhecida, o sistema não deverá atribuir uma data presumida; a elegibilidade temporal permanecerá indeterminada.
+
+As regras completas do domínio estão documentadas em [Modelo de Domínio](docs/domain-model.md).
 
 ## Tecnologias
 
@@ -231,6 +272,7 @@ cnt-gestor/
 
 - Implementação dos demais modelos ORM.
 - Definição dos relacionamentos e restrições de integridade.
+- Configuração do Alembic para gerenciamento de migrações do banco de dados.
 - Ampliação da cobertura de testes automatizados.
 - Implementação das regras de negócio.
 - Desenvolvimento dos endpoints REST.
